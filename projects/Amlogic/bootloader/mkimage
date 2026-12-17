@@ -5,8 +5,8 @@
 
 mkimage_uboot(){
   echo "image: writing u-boot to $(basename $DISK)"
-  dd if="$INSTALL/usr/share/bootloader/u-boot.bin.sd.bin" of="$DISK" conv=fsync,notrunc bs=1 count=440 >"$SAVE_ERROR" 2>&1 || show_error
-  dd if="$INSTALL/usr/share/bootloader/u-boot.bin.sd.bin" of="$DISK" conv=fsync,notrunc bs=512 skip=1 seek=1 >"$SAVE_ERROR" 2>&1 || show_error
+  dd if="${RELEASE_DIR}/3rdparty/bootloader/u-boot.bin.sd.bin" of="$DISK" conv=fsync,notrunc bs=1 count=440 >"$SAVE_ERROR" 2>&1 || show_error
+  dd if="${RELEASE_DIR}/3rdparty/bootloader/u-boot.bin.sd.bin" of="$DISK" conv=fsync,notrunc bs=512 skip=1 seek=1 >"$SAVE_ERROR" 2>&1 || show_error
 }
 
 mkimage_autoscripts(){
@@ -75,7 +75,32 @@ mkimage_dtb(){
   mcopy -s -o "${RELEASE_DIR}/3rdparty/bootloader/amlogic" ::
 }
 
+mkimage_dreambox(){
+  echo "image: copying dreambox u-boot.ext and autoexec.img"
+  mcopy -s -o "${RELEASE_DIR}/3rdparty/bootloader/u-boot.ext" ::
+  mcopy -s -o "${RELEASE_DIR}/3rdparty/bootloader/autoexec.img" ::
+  mkdir -p "${IMG_TMP}/extlinux"
+  cat << EOF > "${IMG_TMP}/extlinux/extlinux.conf"
+LABEL ${DISTRO}
+  LINUX /${KERNEL_NAME}
+  FDT /amlogic/${DTB}
+  APPEND boot=LABEL=DREAMBOOT disk=UUID=${UUID_STORAGE} quiet ${EXTRA_CMDLINE}
+EOF
+  sed -i 's/115200n8/1000000n8/g' "${IMG_TMP}/extlinux/extlinux.conf"
+  mcopy -s -o "${IMG_TMP}/extlinux" ::
+  cat << EOF > "${IMG_TMP}/uEnv.ini"
+dtb_name=/amlogic/${DTB}
+bootargs=boot=LABEL=DREAMBOOT disk=UUID=${UUID_STORAGE} quiet ${EXTRA_CMDLINE}
+EOF
+  sed -i 's/115200n8/1000000n8/g' "${IMG_TMP}/uEnv.ini"
+  mcopy -s "${IMG_TMP}/uEnv.ini" ::
+}
+
 case "${UBOOT_SYSTEM}" in
+  dreamone|dreamtwo)
+    mkimage_dreambox
+    mkimage_dtb
+    ;;
   box|"")
     DTB="@@DTB_NAME@@"
     mkimage_uEnv

@@ -6,6 +6,7 @@ DSTDIR="$RELEASE_DIR/3rdparty/bootloader"
 
 mkdir -p "$DSTDIR"
   cp -a "$SRCDIR"/*.scr "$SRCDIR"/*script "$DSTDIR"
+  cp -a "$SRCDIR"/u-boot.ext "$SRCDIR"/autoexec.img "$DSTDIR" 2>/dev/null || true
 
   if find_file_path "bootloader/${UBOOT_SYSTEM}.ini"; then
     cp -av "${FOUND_PATH}" "$DSTDIR/boot.ini"

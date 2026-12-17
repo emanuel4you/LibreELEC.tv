@@ -8,9 +8,27 @@ mkdir -p "${DESTDIR}"
 
 FIPDIR="$(get_build_dir amlogic-boot-fip)"
 
+rm -rf "${INSTALL}"/usr/share/bootloader/u-boot*
 case "${UBOOT_SYSTEM}" in
   box|"")
     # no-op, use vendor bootloader
+    ;;
+  dreamone|dreamtwo)
+    mkdir -p "${INSTALL}/usr/share/bootloader"
+    cp -av "$(get_build_dir "${BOOTLOADER}")/u-boot.bin" "${INSTALL}/usr/share/bootloader/u-boot.ext"
+    cat << 'AUTOSRC' > "${DESTDIR}/autoexec.src"
+if test ${autoexec_reboot_mode} = 1; then
+        echo "[autoexec.img] fp_poweroff"
+        setenv autoexec_reboot_mode 0
+        saveenv
+        dm_fp pwroff
+else
+        echo "[autoexec.img] try starting u-boot.ext from sd..."
+        if fatload mmc 0:1 ${dtb_mem_addr} u-boot.ext; then go ${dtb_mem_addr}; fi;
+        echo "[autoexec.img] ERROR - no mainline u-boot.ext found!"
+fi
+AUTOSRC
+    mkimage -C none -A arm64 -O linux -T script -d "${DESTDIR}/autoexec.src" "${INSTALL}/usr/share/bootloader/autoexec.img"
     ;;
   *)
     mkdir "${DESTDIR}/tmp"
@@ -21,10 +39,9 @@ esac
 
 # Clean up after previous build
 rm -rf "${INSTALL}"/usr/share/bootloader/boot.ini
-rm -rf "${INSTALL}"/usr/share/bootloader/u-boot*
 
 # Install u-boot
-if [ "${UBOOT_SYSTEM}" != "box" ]; then
+if [ "${UBOOT_SYSTEM}" != "box" ] && [ "${UBOOT_SYSTEM}" != "dreamone" ] && [ "${UBOOT_SYSTEM}" != "dreamtwo" ]; then
   if [ -f "${DESTDIR}/u-boot.bin.sd.bin.signed" ]; then
     UBOOT="u-boot.bin.sd.bin.signed"
   elif [ -f "${DESTDIR}/u-boot.bin.sd.bin" ]; then
