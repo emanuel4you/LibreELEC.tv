@@ -198,6 +198,14 @@ devices = \
         'dtb': '',
         'config': 'p212_defconfig'
       },
+      'dreamone': {
+        'dtb': 'meson-g12b-dreambox-one.dtb',
+        'config': 'dreambox_defconfig'
+      },
+      'dreamtwo': {
+        'dtb': 'meson-g12b-dreambox-two.dtb',
+        'config': 'dreambox_defconfig'
+      },
       'alta': {
         'dtb': 'meson-g12b-a311d-libretech-cc.dtb',
         'config': 'aml-a311d-cc_defconfig'
