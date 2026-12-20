@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lcd>
+   <navigation>
+      <line>$INFO[System.CurrentWindow] $INFO[System.Time]</line>
+      <line>$INFO[System.CurrentControl]</line>
+   </navigation>
+   <music>
+      <line>$INFO[MusicPlayer.Title] $INFO[System.Time]</line>
+      <line>$INFO[LCD.PlayIcon] $INFO[Player.Time]/$INFO[Player.Duration]</line>
+   </music>
+   <video>
+      <line>$INFO[VideoPlayer.Title] $INFO[System.Time]</line>
+      <line>$INFO[LCD.ProgressBar]</line>
+   </video>
+   <tvshow>
+      <line>$INFO[VideoPlayer.TVShowTitle] $INFO[System.Time]</line>
+      <line>$INFO[LCD.ProgressBar]</line>
+   </tvshow>
+   <general>
+      <line>$INFO[System.CurrentWindow] $INFO[System.Time]</line>
+      <line>$INFO[System.CurrentControl]</line>
+   </general>
+   <screensaver>
+      <line>Dreambox Two $INFO[System.Time]</line>
+      <line>$INFO[System.Date]</line>
+   </screensaver>
+   <pvrtv>
+      <line>$INFO[VideoPlayer.ChannelName] $INFO[System.Time]</line>
+      <line>$INFO[VideoPlayer.Title]</line>
+   </pvrtv>
+   <pvrradio>
+      <line>$INFO[MusicPlayer.ChannelName] $INFO[System.Time]</line>
+      <line>$INFO[MusicPlayer.Title]</line>
+   </pvrradio>
+</lcd>
