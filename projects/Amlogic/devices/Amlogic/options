@@ -35,6 +35,11 @@
       dreamone|dreamtwo)
         DISTRO_BOOTLABEL="DREAMBOOT"
         ADDITIONAL_DRIVERS+=" dreambox-fp-poweroff"
+        ;;
+    esac
+
+    case "${UBOOT_SYSTEM}" in
+      dreamtwo)
         ADDITIONAL_DRIVERS+=" dreambox-jd9852-fb"
         ;;
     esac
