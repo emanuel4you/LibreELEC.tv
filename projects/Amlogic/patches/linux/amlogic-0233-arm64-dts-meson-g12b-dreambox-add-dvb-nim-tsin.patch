@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: emanuel <emanuel@localhost>
+Date: Sat, 19 Dec 2026 00:13:00 +0100
+Subject: [PATCH] arm64: dts: meson-g12b-dreambox: add TSIN pinmux for dvb_nim
+
+Signed-off-by: emanuel <emanuel@localhost>
+---
+diff --git a/arch/arm64/boot/dts/amlogic/meson-g12b-dreambox.dtsi b/arch/arm64/boot/dts/amlogic/meson-g12b-dreambox.dtsi
+@@ -153,7 +153,7 @@
+ / {
+ dvb_nim: dvb-nim {
+ compatible = "dream,dvb-nim";
+-pinctrl-0 = <&pwm_f_h_pins>;
++pinctrl-0 = <&pwm_f_h_pins &dvb_s_ts_a_pins &dvb_s_ts_b_pins>;
+ pinctrl-names = "default";
+ reset-gpios = <&gpio GPIOA_7 GPIO_ACTIVE_HIGH>;
+ status = "okay";
+@@ -190,3 +190,27 @@
+ &tohdmitx {
+ 	status = "okay";
+ };
++
++&ao_pinctrl {
++	dvb_s_ts_a_pins: dvb-s-ts-a {
++		mux {
++			groups = "tsin_ao_asop",
++				 "tsin_ao_adin0",
++				 "tsin_ao_aclk",
++				 "tsin_ao_a_valid";
++			function = "tsin_ao_a";
++		};
++	};
++};
++
++&periphs_pinctrl {
++	dvb_s_ts_b_pins: dvb-s-ts-b {
++		mux {
++			groups = "tsin_b_valid_x",
++				 "tsin_b_sop_x",
++				 "tsin_b_din0_x",
++				 "tsin_b_clk_x";
++			function = "tsin_b";
++		};
++	};
++};

@@ -1,0 +1,39 @@
+From: Emanuel Strobel <emanuel.strobel@yahoo.com>
+Subject: [PATCH] arm64: dts: meson-g12b-dreambox: enable i2c3, 27MHz pwm_f_h and dvb_nim
+
+Enable i2c3, pwm_ef, and dvb_nim with pwm_f_h_pins (GPIOH_5 27 MHz tuner refclk)
+and GPIOA_7 reset GPIO as defined in Dream Property dreamone.dts.
+---
+ arch/arm64/boot/dts/amlogic/meson-g12b-dreambox.dtsi | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/amlogic/meson-g12b-dreambox.dtsi b/arch/arm64/boot/dts/amlogic/meson-g12b-dreambox.dtsi
+--- a/arch/arm64/boot/dts/amlogic/meson-g12b-dreambox.dtsi
++++ b/arch/arm64/boot/dts/amlogic/meson-g12b-dreambox.dtsi
+@@ -130,6 +130,26 @@
+ status = "okay";
+ };
+ 
++&i2c3 {
++pinctrl-0 = <&i2c3_sda_a_pins>, <&i2c3_sck_a_pins>;
++pinctrl-names = "default";
++status = "okay";
++};
++
++&pwm_ef {
++status = "okay";
++};
++
++/ {
++dvb_nim: dvb-nim {
++compatible = "dream,dvb-nim";
++pinctrl-0 = <&pwm_f_h_pins>;
++pinctrl-names = "default";
++reset-gpios = <&gpio GPIOA_7 GPIO_ACTIVE_HIGH>;
++status = "okay";
++};
++};
++
+ &ir {
+ linux,rc-map-name = "rc-dreambox";
+ };
