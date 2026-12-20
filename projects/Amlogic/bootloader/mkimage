@@ -84,13 +84,13 @@ mkimage_dreambox(){
 LABEL ${DISTRO}
   LINUX /${KERNEL_NAME}
   FDT /amlogic/${DTB}
-  APPEND boot=LABEL=DREAMBOOT disk=UUID=${UUID_STORAGE} quiet ${EXTRA_CMDLINE}
+  APPEND boot=UUID=${UUID_SYSTEM} disk=UUID=${UUID_STORAGE} quiet ${EXTRA_CMDLINE}
 EOF
   sed -i 's/115200n8/1000000n8/g' "${IMG_TMP}/extlinux/extlinux.conf"
   mcopy -s -o "${IMG_TMP}/extlinux" ::
   cat << EOF > "${IMG_TMP}/uEnv.ini"
 dtb_name=/amlogic/${DTB}
-bootargs=boot=LABEL=DREAMBOOT disk=UUID=${UUID_STORAGE} quiet ${EXTRA_CMDLINE}
+bootargs=boot=UUID=${UUID_SYSTEM} disk=UUID=${UUID_STORAGE} quiet ${EXTRA_CMDLINE}
 EOF
   sed -i 's/115200n8/1000000n8/g' "${IMG_TMP}/uEnv.ini"
   mcopy -s "${IMG_TMP}/uEnv.ini" ::

@@ -359,7 +359,7 @@ void __iomem *px = ioremap(0xff6346c0, 0x40);
 
 if (ao) {
 writel((readl(ao + 0x14) & 0x00ffffff) | 0x44000000, ao + 0x14);
-writel((readl(ao + 0x18) & 0xf000f000) | 0x03330444, ao + 0x18);
+writel((readl(ao + 0x18) & 0xf000f000) | (readl(ao + 0x18) & 0x0000f000) | 0x03330444, ao + 0x18);
 iounmap(ao);
 }
 if (px) {
@@ -442,27 +442,20 @@ static struct gpio_desc *dreambox_get_reset_gpio(void)
 struct gpio_device *gdev_p = gpio_device_find(NULL, match_periphs_gpio);
 struct gpio_device *gdev_ao = gpio_device_find(NULL, match_aobus_gpio);
 struct gpio_chip *gc;
-struct gpio_desc *pwr, *rst_a7 = NULL, *rst_ao11 = NULL;
+struct gpio_desc *rst_a7 = NULL;
 
 if (gdev_p) {
 gc = gpio_device_get_chip(gdev_p);
-pwr = gpiochip_request_own_desc(gc, 49, "dreambox-dvb-pwr",
-GPIO_ACTIVE_HIGH, GPIOD_OUT_HIGH);
+// pwr = gpiochip_request_own_desc(gc, 49, "dreambox-dvb-pwr",
+// GPIO_ACTIVE_HIGH, GPIOD_OUT_HIGH);
 rst_a7 = gpiochip_request_own_desc(gc, 56, "dreambox-dvb-reset-a7",
    GPIO_ACTIVE_HIGH, GPIOD_OUT_LOW);
 gpio_device_put(gdev_p);
 }
-if (gdev_ao) {
-gc = gpio_device_get_chip(gdev_ao);
-rst_ao11 = gpiochip_request_own_desc(gc, 11, "dreambox-dvb-reset-ao11",
-     GPIO_ACTIVE_HIGH, GPIOD_OUT_LOW);
-gpio_device_put(gdev_ao);
-}
+/* GPIOAO_11 is wifi32k LPO clock - do not touch! */
 msleep(100);
 if (!IS_ERR_OR_NULL(rst_a7))
 gpiod_set_value_cansleep(rst_a7, 1);
-if (!IS_ERR_OR_NULL(rst_ao11))
-gpiod_set_value_cansleep(rst_ao11, 1);
 msleep(50);
 return IS_ERR_OR_NULL(rst_a7) ? NULL : rst_a7;
 }
@@ -500,7 +493,7 @@ dvb->i2c = adap;
 	dvb->clk_parser = devm_clk_get_optional_enabled(&pdev->dev, "parser");
 	dev_info(&pdev->dev, "clk_parser=%ld\n", IS_ERR(dvb->clk_parser) ? PTR_ERR(dvb->clk_parser) : (long)(dvb->clk_parser != NULL));
 
-dvb->reset_gpiod = dreambox_get_reset_gpio();
+dvb->reset_gpiod = NULL;
 
 ret = dvb_register_adapter(&dvb->adapter, "Dreambox Dual DVB",
    THIS_MODULE, &pdev->dev, adapter_nr);

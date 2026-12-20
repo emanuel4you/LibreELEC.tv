@@ -37,4 +37,7 @@ makeinstall_target() {
 
   enable_service dreambox-lcdd.service
   enable_service dreambox-boot-progress.service
+
+  mkdir -p ${INSTALL}/usr/share/kodi/system/userdata
+  cp ${PKG_BUILD}/LCD.xml ${INSTALL}/usr/share/kodi/system/userdata/LCD.xml
 }
