@@ -30,6 +30,11 @@
   # set the addon project
     ADDON_PROJECT="ARMv8"
 
-  # additional drivers for Dreambox One / Two
-    ADDITIONAL_DRIVERS+=" dreambox-fp-poweroff"
-    ADDITIONAL_DRIVERS+=" dreambox-jd9852-fb"
+  # Dreambox One / Two specific settings
+    case "${UBOOT_SYSTEM}" in
+      dreamone|dreamtwo)
+        DISTRO_BOOTLABEL="DREAMBOOT"
+        ADDITIONAL_DRIVERS+=" dreambox-fp-poweroff"
+        ADDITIONAL_DRIVERS+=" dreambox-jd9852-fb"
+        ;;
+    esac
