@@ -584,6 +584,16 @@ static const struct of_device_id dreambox_fpga_of_match[] = {
 };
 MODULE_DEVICE_TABLE(of, dreambox_fpga_of_match);
 
+static void dreambox_fpga_shutdown(struct platform_device *pdev)
+{
+	struct dreambox_fpga_dev *dvb = platform_get_drvdata(pdev);
+
+	if (dvb && dvb->ts_thread) {
+		kthread_stop(dvb->ts_thread);
+		dvb->ts_thread = NULL;
+	}
+}
+
 static struct platform_driver dreambox_fpga_driver = {
 .driver = {
 .name = "dreambox-dvb-fpga",
@@ -591,6 +601,7 @@ static struct platform_driver dreambox_fpga_driver = {
 },
 .probe = dreambox_fpga_probe,
 .remove = dreambox_fpga_remove,
+	.shutdown = dreambox_fpga_shutdown,
 };
 module_platform_driver(dreambox_fpga_driver);
 
