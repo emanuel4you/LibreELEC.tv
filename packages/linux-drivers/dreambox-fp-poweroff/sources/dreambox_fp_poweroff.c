@@ -41,13 +41,9 @@ void dreambox_fp_send_tlv(u8 cmd, const u8 *data, u8 len)
 {
 	u8 buf[32];
 	u8 sum1 = 0, sum2 = 0;
-	int total, i, timeout;
+	int total, i;
 
 	mutex_lock(&fp_lock);
-
-	/* Drain any stale bytes from RX FIFO before sending */
-	while (!(readl(uart_base + UART_STATUS) & BIT(20)))
-		(void)readl(uart_base + 0x04);
 
 	buf[0] = 0x7f;
 	buf[1] = cmd;
@@ -67,26 +63,11 @@ void dreambox_fp_send_tlv(u8 cmd, const u8 *data, u8 len)
 		buf[total++] = 0x5a;
 
 	for (i = 0; i < total; i++) {
-		timeout = 10000;
+		int timeout = 10000;
+
 		while ((readl(uart_base + UART_STATUS) & UART_STAT_TX_FULL) && --timeout)
 			cpu_relax();
 		writel(buf[i], uart_base + UART_WFIFO);
-	}
-
-	/* Wait until TX FIFO is completely shifted out onto the wire */
-	timeout = 50000;
-	while (!(readl(uart_base + UART_STATUS) & BIT(16)) && --timeout)
-		cpu_relax();
-
-	/* Wait up to 30ms for STM32 ACK frame in RX FIFO and drain it */
-	for (i = 0; i < 30; i++) {
-		usleep_range(1000, 1200);
-		if (!(readl(uart_base + UART_STATUS) & BIT(20))) {
-			usleep_range(1000, 1200);
-			while (!(readl(uart_base + UART_STATUS) & BIT(20)))
-				(void)readl(uart_base + 0x04);
-			break;
-		}
 	}
 
 	mutex_unlock(&fp_lock);
