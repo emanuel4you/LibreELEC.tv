@@ -218,11 +218,6 @@ static int __init dm_fp_init(void)
 	dreambox_fp_send_tlv(0x51, NULL, 0);
 	mdelay(20);
 
-	if (is_dreamtwo) {
-		u8 gate = 0x02;
-		dreambox_fp_send_tlv(0xf2, &gate, 1);
-		mdelay(20);
-	}
 
 	if (is_dreamtwo) {
 		u8 gate = 0x02;
