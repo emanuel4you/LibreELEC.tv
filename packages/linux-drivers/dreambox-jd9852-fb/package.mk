@@ -31,14 +31,12 @@ makeinstall_target() {
   mkdir -p ${INSTALL}/usr/lib/systemd/system
   cp ${PKG_BUILD}/dreambox-lcdd.service ${INSTALL}/usr/lib/systemd/system/
   cp ${PKG_BUILD}/dreambox-boot-progress.service ${INSTALL}/usr/lib/systemd/system/
-  cp ${PKG_BUILD}/dreambox-shutdown-led.service ${INSTALL}/usr/lib/systemd/system/
 
   mkdir -p ${INSTALL}/usr/lib/systemd/system-preset
-  printf "enable dreambox-lcdd.service\nenable dreambox-boot-progress.service\nenable dreambox-shutdown-led.service\n" > ${INSTALL}/usr/lib/systemd/system-preset/90-dreambox.preset
+  printf "enable dreambox-lcdd.service\nenable dreambox-boot-progress.service\n" > ${INSTALL}/usr/lib/systemd/system-preset/90-dreambox.preset
 
   enable_service dreambox-lcdd.service
   enable_service dreambox-boot-progress.service
-  enable_service dreambox-shutdown-led.service
 
   mkdir -p ${INSTALL}/usr/share/kodi/system/userdata
   cp ${PKG_BUILD}/LCD.xml ${INSTALL}/usr/share/kodi/system/userdata/LCD.xml

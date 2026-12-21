@@ -1,5 +1,5 @@
 [Unit]
-Description=Dreambox Boot Progress & Status LED
+Description=Dreambox Two LCD Boot Progress
 DefaultDependencies=no
 After=systemd-modules-load.service
 Before=kodi.service
@@ -7,7 +7,12 @@ Before=kodi.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c '[ -w /sys/class/leds/dreambox:lcd_backlight/brightness ] && echo 160 > /sys/class/leds/dreambox:lcd_backlight/brightness; for p in 15 25 35 45 55 65 75 85 95 100; do [ -w /proc/progress ] && echo $p > /proc/progress; sleep 0.45; done; [ -w /sys/class/leds/dreambox:status/color ] && echo "0x40d8ff" > /sys/class/leds/dreambox:status/color; [ -w /sys/class/leds/dreambox:status/brightness ] && echo 48 > /sys/class/leds/dreambox:status/brightness'
+ExecStart=/bin/sh -c '\
+  [ -w /sys/class/leds/dreambox:lcd_backlight/brightness ] && echo 160 > /sys/class/leds/dreambox:lcd_backlight/brightness; \
+  for p in 15 25 35 45 55 65 75 85 95 100; do \
+    [ -w /proc/progress ] && echo $p > /proc/progress; \
+    sleep 0.45; \
+  done'
 
 [Install]
 WantedBy=multi-user.target

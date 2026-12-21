@@ -1,5 +1,5 @@
 [Unit]
-Description=Dreambox Shutdown Blinking LED
+Description=Dreambox Status LED Shutdown Blink
 DefaultDependencies=no
 Before=shutdown.target
 Conflicts=reboot.target
@@ -7,6 +7,7 @@ Conflicts=reboot.target
 [Service]
 Type=oneshot
 ExecStart=/bin/sh -c '\
+  [ -w /sys/class/leds/dreambox:lcd_backlight/brightness ] && echo 0 > /sys/class/leds/dreambox:lcd_backlight/brightness; \
   if [ -w /sys/class/leds/dreambox:status/color ]; then \
     echo "0xff5500" > /sys/class/leds/dreambox:status/color; \
     echo 255 > /sys/class/leds/dreambox:status/brightness; \
