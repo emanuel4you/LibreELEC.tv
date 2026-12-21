@@ -328,9 +328,9 @@ static bool dreambox_program_fpga(struct device *dev)
 			gpio_direction_output(gpio_cclk, 0);
 
 		/* Exact dm_prog_fgpa @ 0xf178..0xf1c8 sequence with RX ACK readback */
-		{ u8 c = 0x02; dreambox_fp_send_tlv(0xf0, &c, 1); }
-		{ u8 c = 0x03; dreambox_fp_send_tlv(0xf0, &c, 1); }
-		{ u8 c = 0x01; dreambox_fp_send_tlv(0xf0, &c, 1); }
+		/* disabled 0xf0 TLV */
+		/* disabled 0xf0 TLV */
+		/* disabled 0xf0 TLV */
 		msleep(100);
 
 		done_before = -1;
@@ -355,7 +355,7 @@ static bool dreambox_program_fpga(struct device *dev)
 		gpio_set_value(gpio_cclk, 1);
 
 		/* Release frontprocessor FPGA config bus & restore GPIOX_10/11 pinmux */
-		{ u8 c = 0x03; dreambox_fp_send_tlv(0xf0, &c, 1); }
+		/* disabled 0xf0 TLV */
 		gpio_free(gpio_din);
 		gpio_free(gpio_cclk);
 
@@ -413,18 +413,9 @@ void __iomem *ao, *hiu;
 u32 fifo_phys[2] = { 0xff602800, 0xff602840 };
 int i;
 
-ao = ioremap(0xff800000, 0x100);
-if (ao) {
-/* Preserve GPIOAO_11 (wifi32k, 0x0000f000) while configuring TSIN_AO on GPIOAO_8..10 */
-writel((readl(ao + AO_RTI_PIN_MUX0_OFF) & 0x00000000) | 0x44102211,
-       ao + AO_RTI_PIN_MUX0_OFF);
-writel((readl(ao + AO_RTI_PIN_MUX1_OFF) & 0xf000f000) |
-       (readl(ao + AO_RTI_PIN_MUX1_OFF) & 0x0000f000) | 0x03330444,
-       ao + AO_RTI_PIN_MUX1_OFF);
-iounmap(ao);
-}
+/* AO_RTI_PIN_MUX0/1 untouched so UART_AO_B to STM32 stays intact */
 
-hiu = ioremap(0xff63c000, 0x400);
+        hiu = ioremap(0xff63c000, 0x400);
 if (hiu) {
 writel(readl(hiu + 0x148) | BIT(8) | BIT(9) | BIT(22) | BIT(17) | BIT(24) | BIT(25),
        hiu + 0x148);
