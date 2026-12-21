@@ -94,7 +94,7 @@ diff --git a/dts/upstream/src/arm64/amlogic/meson-g12a-dreamtv-uhd.dts b/dts/ups
 new file mode 100644
 --- /dev/null
 +++ b/dts/upstream/src/arm64/amlogic/meson-g12a-dreamtv-uhd.dts
-@@ -0,0 +1,463 @@
+@@ -0,0 +1,475 @@
 +// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 +// Copyright (c) 2026 Emanuel Stroel
 +
@@ -257,7 +257,10 @@ new file mode 100644
 +				"TDM_B Playback", "TDMOUT_B OUT",
 +				"SPDIFOUT_A IN 0", "FRDDR_A OUT 3",
 +				"SPDIFOUT_A IN 1", "FRDDR_B OUT 3",
-+				"SPDIFOUT_A IN 2", "FRDDR_C OUT 3";
++				"SPDIFOUT_A IN 2", "FRDDR_C OUT 3",
++				"SPDIFOUT_B IN 0", "FRDDR_A OUT 4",
++				"SPDIFOUT_B IN 1", "FRDDR_B OUT 4",
++				"SPDIFOUT_B IN 2", "FRDDR_C OUT 4";
 +
 +		clocks = <&clkc CLKID_MPLL2>,
 +			 <&clkc CLKID_MPLL0>,
@@ -325,7 +328,16 @@ new file mode 100644
 +			sound-dai = <&tohdmitx TOHDMITX_I2S_OUT>;
 +
 +			codec {
-+				sound-dai = <&hdmi_tx>;
++				sound-dai = <&hdmi_tx 0>;
++			};
++		};
++
++		/* hdmi glue, compressed */
++		dai-link-7 {
++			sound-dai = <&tohdmitx TOHDMITX_SPDIF_OUT>;
++
++			codec {
++				sound-dai = <&hdmi_tx 1>;
 +			};
 +		};
 +	};
