@@ -27,4 +27,7 @@ makeinstall_target() {
 
   mkdir -p ${INSTALL}/usr/lib/modules-load.d
   echo "dreambox_dvb_fpga" > ${INSTALL}/usr/lib/modules-load.d/dreambox-dvb-fpga.conf
+
+  mkdir -p ${INSTALL}/usr/lib/modprobe.d
+  echo "softdep brcmfmac pre: dreambox_dvb_fpga" > ${INSTALL}/usr/lib/modprobe.d/dreambox-dvb-fpga.conf
 }
