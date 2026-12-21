@@ -198,14 +198,6 @@ devices = \
         'dtb': '',
         'config': 'p212_defconfig'
       },
-      'dreamone': {
-        'dtb': 'meson-g12b-dreambox-one.dtb',
-        'config': 'dreambox_defconfig'
-      },
-      'dreamtwo': {
-        'dtb': 'meson-g12b-dreambox-two.dtb',
-        'config': 'dreambox_defconfig'
-      },
       'alta': {
         'dtb': 'meson-g12b-a311d-libretech-cc.dtb',
         'config': 'aml-a311d-cc_defconfig'
@@ -221,6 +213,18 @@ devices = \
       'bananapi-m5': {
         'dtb': 'meson-sm1-bananapi-m5.dtb',
         'config': 'bananapi-m5_defconfig'
+      },
+      'dreamone': {
+        'dtb': 'meson-g12b-dreambox-one.dtb',
+        'config': 'dreambox_defconfig'
+      },
+      'dreamtwo': {
+        'dtb': 'meson-g12b-dreambox-two.dtb',
+        'config': 'dreambox_defconfig'
+      },
+      'dreamtv-uhd': {
+        'dtb': 'meson-g12a-dreamtv-uhd.dtb',
+        'config': 'dreamtv-uhd_defconfig'
       },
       'khadas-vim': {
         'dtb': 'meson-gxl-s905x-khadas-vim.dtb',
