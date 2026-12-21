@@ -17,7 +17,7 @@
 #define UART_REG5               0x10
 
 #define UART_STAT_TX_FULL       BIT(21)
-#define UART_CTRL_RST_TX        BIT(22)
+#define UART_CTRL_RST_TX        BIT(16)
 #define UART_CTRL_RST_RX        BIT(23)
 
 static void __iomem *uart_base;
@@ -75,7 +75,7 @@ void dreambox_fp_send_tlv(u8 cmd, const u8 *data, u8 len)
 
 	/* Wait until TX FIFO is completely shifted out onto the wire */
 	timeout = 50000;
-	while (!(readl(uart_base + UART_STATUS) & BIT(22)) && --timeout)
+	while (!(readl(uart_base + UART_STATUS) & BIT(16)) && --timeout)
 		cpu_relax();
 
 	/* Wait up to 30ms for STM32 ACK frame in RX FIFO and drain it */
@@ -165,6 +165,9 @@ static void dm_fp_hw_init(void)
 
 	ao_base = ioremap(0xff800000, 0x100);
 	if (ao_base) {
+		/* Ungate UART_AO_B clock (AO_RTI_GEN_CNTL_REG0 @ 0x4c, BIT(16)) */
+		writel(readl(ao_base + 0x4c) | BIT(16), ao_base + 0x4c);
+		/* Route GPIOAO_2/3 to UART_AO_B TX/RX */
 		val = readl(ao_base + AO_RTI_PIN_MUX_REG1);
 		val = (val & 0xffff00ff) | 0x2200;
 		writel(val, ao_base + AO_RTI_PIN_MUX_REG1);
@@ -173,6 +176,7 @@ static void dm_fp_hw_init(void)
 
 	periphs_base = ioremap(0xff634400, 0x100);
 	if (periphs_base) {
+		/* Reset STM32 frontprocessor via GPIOX_8 (0x80 EN_N, 0x84 OUT) */
 		val = readl(periphs_base + PERIPHS_GPIO_OUT) & ~BIT(8);
 		writel(val, periphs_base + PERIPHS_GPIO_OUT);
 		val = readl(periphs_base + PERIPHS_GPIO_OUT_EN) & ~BIT(8);
@@ -180,14 +184,15 @@ static void dm_fp_hw_init(void)
 		mdelay(10);
 		val = readl(periphs_base + PERIPHS_GPIO_OUT) | BIT(8);
 		writel(val, periphs_base + PERIPHS_GPIO_OUT);
-		mdelay(10);
+		mdelay(20);
 		iounmap(periphs_base);
 	}
 
+	/* Enable TX_EN (BIT 12), RX_EN (BIT 13), TWO_WIRE_EN (BIT 15) and reset FIFOs */
 	writel(0x1f01, uart_base + UART_REG5);
-	val = readl(uart_base + UART_CONTROL);
+	val = BIT(12) | BIT(13) | BIT(15);
 	writel(val | UART_CTRL_RST_TX | UART_CTRL_RST_RX, uart_base + UART_CONTROL);
-	writel(val & ~(UART_CTRL_RST_TX | UART_CTRL_RST_RX), uart_base + UART_CONTROL);
+	writel(val, uart_base + UART_CONTROL);
 	mdelay(20);
 }
 

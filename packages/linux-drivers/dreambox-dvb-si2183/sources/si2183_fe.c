@@ -15,6 +15,9 @@
 
 #include <media/dvb_frontend.h>
 #include "si2183.h"
+extern int lnb_ctrl_set_voltage(int fe_num, int voltage);
+extern int lnb_ctrl_set_tone(int fe_num, int tone);
+extern int lnb_ctrl_enable_high_lnb_voltage(int fe_num, int enable);
 
 #include "Silabs_L0_API.h"
 #include "SiLabs_API_L3_Wrapper.h"
@@ -185,7 +188,6 @@ static int si2183_get_frontend(struct dvb_frontend *fe, struct dtv_frontend_prop
 return 0;
 }
 
-static void lnbh26_update_reg(u8 reg, int fe_num, u8 nibble);
 static int si2183_set_frontend(struct dvb_frontend *fe)
 {
 struct si2183_priv *priv = fe->demodulator_priv;
@@ -233,8 +235,7 @@ return -EINVAL;
                         else
                                 priv->cont_tone = (c->frequency >= 11700000) ? 1 : 0;
                 }
-lnbh26_update_reg(0x02, priv->fe_num, priv->volt_nibble);
-		lnbh26_update_reg(0x03, priv->fe_num, priv->cont_tone ? 0x01 : 0x00);
+lnb_ctrl_set_tone(priv->fe_num, priv->cont_tone ? SEC_TONE_ON : SEC_TONE_OFF);
 		msleep(20);
 		pr_info("si2183[%d]: pre-lock std=%d freq=%u sr=%u volt_nibble=0x%x tone=%d sectone=%d\n",
 		        priv->fe_num, std, c->frequency, sr, priv->volt_nibble, priv->cont_tone, fe->dtv_property_cache.sectone);
@@ -322,88 +323,77 @@ pr_info("si2183_fe: dual Si21832 B60 + RDA5815M + LNBH26 initialized!\n");
 return 0;
 }
 
-static void lnbh26_update_reg(u8 reg, int fe_num, u8 nibble)
-{
-u8 val = 0;
-int shift = (fe_num & 1) * 4;
-u8 mask = 0x0f << shift;
-
-if (si2183_reg_read(0x09, reg, &val) < 0)
-    pr_warn("si2183[%d]: lnbh26 read err reg=0x%02x\n", fe_num, reg);
-val = (val & ~mask) | ((nibble & 0x0f) << shift);
-if (si2183_reg_write(0x09, reg, val) < 0)
-    pr_warn("si2183[%d]: lnbh26 write err reg=0x%02x val=0x%02x\n", fe_num, reg, val);
-else
-    pr_info("si2183[%d]: lnbh26 reg=0x%02x nibble=0x%x shift=%d -> val=0x%02x\n", fe_num, reg, nibble, shift, val);
-}
-
 static int si2183_set_tone(struct dvb_frontend *fe, enum fe_sec_tone_mode tone)
 {
-struct si2183_priv *priv = fe->demodulator_priv;
+	struct si2183_priv *priv = fe->demodulator_priv;
 
-priv->cont_tone = (tone == SEC_TONE_ON) ? 1 : 0;
-/* LNBH26 reg 0x03: 0x01 = 22kHz tone ON (internal), 0x00 = OFF */
-lnbh26_update_reg(0x03, priv->fe_num, priv->cont_tone ? 0x01 : 0x00);
-return 0;
+	priv->cont_tone = (tone == SEC_TONE_ON) ? 1 : 0;
+	return lnb_ctrl_set_tone(priv->fe_num, tone);
 }
 
 static int si2183_set_voltage(struct dvb_frontend *fe, enum fe_sec_voltage voltage)
 {
-struct si2183_priv *priv = fe->demodulator_priv;
-u8 nibble = 0x00;
-int pol = 2;
+	struct si2183_priv *priv = fe->demodulator_priv;
 
-if (voltage == SEC_VOLTAGE_OFF) {
-nibble = 0x01; /* DreamOS lnbh26_set_voltage OFF */
-} else if (voltage == SEC_VOLTAGE_13) {
-nibble = 0x08; /* DreamOS lnbh26_set_voltage 13V */
-pol = 0;
-} else if (voltage == SEC_VOLTAGE_18) {
-nibble = 0x00; /* DreamOS lnbh26_set_voltage 18V */
-pol = 1;
+	if (voltage == SEC_VOLTAGE_13) {
+		priv->volt_nibble = 0x01;
+		priv->sat_pol = 0;
+	} else if (voltage == SEC_VOLTAGE_18) {
+		priv->volt_nibble = 0x08;
+		priv->sat_pol = 1;
+	} else {
+		priv->volt_nibble = 0x00;
+		priv->sat_pol = 2;
+	}
+
+	return lnb_ctrl_set_voltage(priv->fe_num, voltage);
 }
 
-priv->volt_nibble = nibble;
-	priv->sat_pol = pol;
-	lnbh26_update_reg(0x02, priv->fe_num, nibble);
-return 0;
+static int si2183_enable_high_lnb_voltage(struct dvb_frontend *fe, long arg)
+{
+	struct si2183_priv *priv = fe->demodulator_priv;
+
+	return lnb_ctrl_enable_high_lnb_voltage(priv->fe_num, !!arg);
 }
 
 static int si2183_send_diseqc_msg(struct dvb_frontend *fe, struct dvb_diseqc_master_cmd *cmd)
 {
-struct si2183_priv *priv = fe->demodulator_priv;
-signed int ret;
+	struct si2183_priv *priv = fe->demodulator_priv;
+	signed int ret;
 
-/* Route Si21832 DSQIN envelope through LNBH26 (reg 0x03 = 0x02), send DiSEqC, restore tone */
-lnbh26_update_reg(0x03, priv->fe_num, 0x02);
-ret = SiLabs_API_SAT_send_diseqc_sequence(&FrontEnd_Table[priv->fe_num],
-    cmd->msg_len, cmd->msg,
-    priv->cont_tone, 0, 0, 1);
-msleep(20);
-lnbh26_update_reg(0x03, priv->fe_num, priv->cont_tone ? 0x01 : 0x00);
-if (ret) {
-    pr_err("dreambox-dvb-si2183: fe[%d] diseqc_msg failed ret=%d\n", priv->fe_num, ret);
-    return -EIO;
-}
-return 0;
+	/* Wake demod from SILABS_SLEEP before sending DiSEqC */
+	SiLabs_API_switch_to_standard(&FrontEnd_Table[priv->fe_num], SILABS_DVB_S, 0);
+	/* Keep TEN=1 (SEC_TONE_ON) enabled so LNBH26 passes DSQIN envelope from Si21832 */
+	lnb_ctrl_set_tone(priv->fe_num, SEC_TONE_ON);
+	ret = SiLabs_API_SAT_send_diseqc_sequence(&FrontEnd_Table[priv->fe_num],
+		cmd->msg_len, cmd->msg,
+		priv->cont_tone, 0, 0, 1);
+	msleep(20);
+	lnb_ctrl_set_tone(priv->fe_num, priv->cont_tone ? SEC_TONE_ON : SEC_TONE_OFF);
+	if (ret) {
+		pr_err("dreambox-dvb-si2183: fe[%d] diseqc_msg failed ret=%d\n", priv->fe_num, ret);
+		return -EIO;
+	}
+	return 0;
 }
 
 static int si2183_send_diseqc_burst(struct dvb_frontend *fe, enum fe_sec_mini_cmd burst)
 {
-struct si2183_priv *priv = fe->demodulator_priv;
-signed int ret;
+	struct si2183_priv *priv = fe->demodulator_priv;
+	signed int ret;
 
-lnbh26_update_reg(0x03, priv->fe_num, 0x02);
-ret = SiLabs_API_SAT_send_diseqc_sequence(&FrontEnd_Table[priv->fe_num],
-    0, NULL, priv->cont_tone, 1,
-    (burst == SEC_MINI_B) ? 1 : 0, 1);
-msleep(20);
-lnbh26_update_reg(0x03, priv->fe_num, priv->cont_tone ? 0x01 : 0x00);
-if (ret) {
-    pr_err("dreambox-dvb-si2183: fe[%d] diseqc_burst failed ret=%d\n", priv->fe_num, ret);
-    return -EIO;
-}
-return 0;
+	SiLabs_API_switch_to_standard(&FrontEnd_Table[priv->fe_num], SILABS_DVB_S, 0);
+	lnb_ctrl_set_tone(priv->fe_num, SEC_TONE_ON);
+	ret = SiLabs_API_SAT_send_diseqc_sequence(&FrontEnd_Table[priv->fe_num],
+		0, NULL, priv->cont_tone, 1,
+		(burst == SEC_MINI_B) ? 1 : 0, 1);
+	msleep(20);
+	lnb_ctrl_set_tone(priv->fe_num, priv->cont_tone ? SEC_TONE_ON : SEC_TONE_OFF);
+	if (ret) {
+		pr_err("dreambox-dvb-si2183: fe[%d] diseqc_burst failed ret=%d\n", priv->fe_num, ret);
+		return -EIO;
+	}
+	return 0;
 }
 
 static void si2183_release(struct dvb_frontend *fe)
@@ -437,6 +427,7 @@ FE_CAN_2G_MODULATION | FE_CAN_MULTISTREAM,
 .read_snr             = si2183_read_snr,
 .read_ucblocks        = si2183_read_ucblocks,
 .set_voltage          = si2183_set_voltage,
+.enable_high_lnb_voltage = si2183_enable_high_lnb_voltage,
 .set_tone             = si2183_set_tone,
 .diseqc_send_master_cmd = si2183_send_diseqc_msg,
 .diseqc_send_burst    = si2183_send_diseqc_burst,

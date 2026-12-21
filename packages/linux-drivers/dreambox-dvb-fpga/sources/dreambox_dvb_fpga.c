@@ -16,6 +16,7 @@
 #include <linux/delay.h>
 #include <linux/dma-mapping.h>
 #include <linux/gpio.h>
+#include <linux/gpio/consumer.h>
 
 #include <media/dvbdev.h>
 #include <media/dvb_demux.h>
@@ -280,21 +281,40 @@ static bool dreambox_program_fpga(struct device *dev)
 		0xaa, 0x8a, 0x60, 0xb7, 0x13, 0x56, 0x49, 0x4c
 	};
 	const struct firmware *fw = NULL;
-	void __iomem *periphs;
-	u32 old_mux, en_n, out_base;
-	u8 fp_cmd, id = 0, st = 0;
-	int attempt, i, b;
+	void __iomem *periphs, *pwm_ef;
+	u32 old_mux, out_base;
+	u8 id = 0, st = 0;
+	int attempt, i, b, done_before, done_after;
+	const int gpio_pwr  = 512 + 56; /* GPIOA_7 */
+	const int gpio_done = 512 + 70; /* GPIOX_5 */
+	const int gpio_din  = 512 + 75; /* GPIOX_10 */
+	const int gpio_cclk = 512 + 76; /* GPIOX_11 */
 
 	periphs = ioremap(0xff634400, 0x300);
 	if (!periphs)
 		return false;
 
-	/* Enable FPGA/NIM power (GPIOA_7) & pulse demod_reset_pin (GPIOA_8) */
-	writel(readl(periphs + 0x80) & ~(BIT(7) | BIT(8)), periphs + 0x80);
-	writel((readl(periphs + 0x84) | BIT(7)) & ~BIT(8), periphs + 0x84);
-	usleep_range(20000, 25000);
-	writel(readl(periphs + 0x84) | BIT(7) | BIT(8), periphs + 0x84);
-	usleep_range(30000, 35000);
+	/* Configure PWM_F (0xffd19000) + GPIOH_5 (0x2ec bits 20..23 = 4) exactly like DreamOS */
+	pwm_ef = ioremap(0xffd19000, 0x20);
+	if (pwm_ef) {
+		writel(0x2d2d2ab7U, pwm_ef + 0x04);
+		writel(0x00808003U, pwm_ef + 0x08);
+		iounmap(pwm_ef);
+	}
+	writel((readl(periphs + 0x2ec) & ~0x00f00000U) | 0x00400000U, periphs + 0x2ec);
+
+	/* Pulse GPIOA_7 HIGH -> LOW -> HIGH, then release to input like DreamOS */
+	if (gpio_request(gpio_pwr, "fpga_pwr") == 0) {
+		gpio_direction_output(gpio_pwr, 1);
+		usleep_range(1000, 1500);
+		gpio_set_value(gpio_pwr, 0);
+		usleep_range(1000, 1500);
+		gpio_set_value(gpio_pwr, 1);
+		usleep_range(1000, 1500);
+		gpio_direction_input(gpio_pwr);
+		gpio_free(gpio_pwr);
+	}
+	msleep(20);
 
 	if (dreambox_fpga_readreg(FPGA_REG_ID, &id) == 0 && id == FPGA_MAGIC_ID) {
 		dev_info(dev, "Xilinx FPGA already programmed (id=0x%02x)\n", id);
@@ -310,61 +330,64 @@ static bool dreambox_program_fpga(struct device *dev)
 		return false;
 	}
 
-	for (attempt = 1; attempt <= 3; attempt++) {
-		/* Switch GPIOX_10 (bits 12..15) and GPIOX_11 (bits 16..19) in PERIPHS_PIN_MUX_4 to GPIO */
-		old_mux = readl(periphs + 0x2d0) & 0x000ff000U;
-		writel(readl(periphs + 0x2d0) & ~0x000ff000U, periphs + 0x2d0);
+	for (attempt = 1; attempt <= 2; attempt++) {
+		old_mux = readl(periphs + 0x2d0) & 0x0000ff00U;
 
-		/* Drive GPIOX_10 (DIN) and GPIOX_11 (CCLK) as outputs LOW */
-		en_n = readl(periphs + 0x58);
-		en_n &= ~(BIT(10) | BIT(11));
-		writel(en_n, periphs + 0x58);
+		if (gpio_request(gpio_din, "fpga_din") == 0)
+			gpio_direction_output(gpio_din, 0);
+		if (gpio_request(gpio_cclk, "fpga_cclk") == 0)
+			gpio_direction_output(gpio_cclk, 0);
 
-		out_base = readl(periphs + 0x5c);
-		out_base &= ~(BIT(10) | BIT(11));
-		writel(out_base, periphs + 0x5c);
+		/* Exact dm_prog_fgpa @ 0xf178..0xf1c8 sequence with RX ACK readback */
+		{ u8 c = 0x02; dreambox_fp_send_tlv(0xf0, &c, 1); }
+		{ u8 c = 0x03; dreambox_fp_send_tlv(0xf0, &c, 1); }
+		{ u8 c = 0x01; dreambox_fp_send_tlv(0xf0, &c, 1); }
+		msleep(100);
 
-		/* Frontprocessor FPGA config sequence (meson64.ko dm_prog_fgpa @ 0xf178) */
-		fp_cmd = 0x02;
-		dreambox_fp_send_tlv(0xf0, &fp_cmd, 1);
-		fp_cmd = 0x03;
-		dreambox_fp_send_tlv(0xf0, &fp_cmd, 1);
-		fp_cmd = 0x01;
-		dreambox_fp_send_tlv(0xf0, &fp_cmd, 1);
-		usleep_range(10000, 12000);
+		done_before = -1;
+		if (gpio_request(gpio_done, "fpga_done") == 0) {
+			gpio_direction_input(gpio_done);
+			done_before = gpio_get_value(gpio_done);
+			gpio_free(gpio_done);
+		}
 
-		/* Slave-Serial MSB-first bitstream upload: BIT(10)=DIN, BIT(11)=CCLK */
-		out_base = readl(periphs + 0x5c) & ~(BIT(10) | BIT(11));
+		/* Slave-Serial MSB-first upload on GPIOX_OUT (0x84): BIT(10)=DIN, BIT(11)=CCLK */
+		out_base = readl(periphs + 0x84) & ~(BIT(10) | BIT(11));
 		for (i = 0; i < fw->size; i++) {
 			u8 byte = fw->data[i];
 			for (b = 7; b >= 0; b--) {
 				u32 lo = out_base | ((byte & (1 << b)) ? BIT(10) : 0);
-				writel(lo, periphs + 0x5c);
-				ndelay(80);
-				writel(lo | BIT(11), periphs + 0x5c);
-				ndelay(80);
+				writel(lo, periphs + 0x84);
+				writel(lo | BIT(11), periphs + 0x84);
 			}
 			if ((i & 0x3fff) == 0)
 				cond_resched();
 		}
-		writel(out_base, periphs + 0x5c);
+		writel(out_base | BIT(10) | BIT(11), periphs + 0x84);
 
-		/* Release frontprocessor FPGA config bus, return GPIOX_10/11 to input and restore TSIN_B mux */
-		fp_cmd = 0x03;
-		dreambox_fp_send_tlv(0xf0, &fp_cmd, 1);
-		writel(readl(periphs + 0x58) | BIT(10) | BIT(11), periphs + 0x58);
-		writel((readl(periphs + 0x2d0) & ~0x000ff000U) | old_mux, periphs + 0x2d0);
+		/* Release frontprocessor FPGA config bus & restore GPIOX_10/11 pinmux */
+		{ u8 c = 0x03; dreambox_fp_send_tlv(0xf0, &c, 1); }
+		gpio_free(gpio_din);
+		gpio_free(gpio_cclk);
+		writel((readl(periphs + 0x2d0) & ~0x0000ff00U) | old_mux, periphs + 0x2d0);
+
+		done_after = -1;
+		if (gpio_request(gpio_done, "fpga_done") == 0) {
+			gpio_direction_input(gpio_done);
+			done_after = gpio_get_value(gpio_done);
+			gpio_free(gpio_done);
+		}
 
 		{
 			int r_i2c = -EIO;
 			for (i = 0; i < 5; i++) {
-				usleep_range(10000, 12000);
+				msleep(15);
 				r_i2c = dreambox_fpga_readreg(FPGA_REG_ID, &id);
 				if (r_i2c == 0 && id == FPGA_MAGIC_ID)
 					break;
 			}
-			dev_info(dev, "Xilinx FPGA attempt %d: size=%zu i2c_ret=%d id=0x%02x\n",
-				 attempt, fw->size, r_i2c, id);
+			dev_info(dev, "Xilinx FPGA attempt %d: size=%zu done_before=%d done_after=%d i2c_ret=%d id=0x%02x\n",
+				 attempt, fw->size, done_before, done_after, r_i2c, id);
 		}
 		if (id == FPGA_MAGIC_ID)
 			break;
@@ -387,6 +410,10 @@ unlock_fpga:
 		dreambox_fpga_readreg(FPGA_REG_STATUS, &st);
 	}
 	dreambox_fpga_writereg(FPGA_REG_CLKGATE, 0x00);
+	dreambox_fpga_writereg(0x00, 0x00);
+	dreambox_fpga_writereg(0x01, 0x01);
+	dreambox_fpga_writereg(0x02, 0x00);
+	dreambox_fpga_writereg(0x34, 0x00);
 	dev_info(dev, "Xilinx FPGA ready: id=0x%02x status=0x%02x (unlocked=%d)\n",
 		 id, st, !!(st & 0x01));
 	return true;
@@ -417,7 +444,7 @@ iounmap(px);
 
 hiu = ioremap(0xff63c000, 0x400);
 if (hiu) {
-writel(readl(hiu + 0x148) | BIT(8) | BIT(9) | BIT(16) | BIT(17) | BIT(24) | BIT(25),
+writel(readl(hiu + 0x148) | BIT(8) | BIT(9) | BIT(22) | BIT(17) | BIT(24) | BIT(25),
        hiu + 0x148);
 writel(readl(hiu + 0x154) | BIT(1) | BIT(3), hiu + 0x154);
 writel(0x00000105, hiu + 0x25c);
