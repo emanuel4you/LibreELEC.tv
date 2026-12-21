@@ -25,11 +25,11 @@ static bool is_dreamtwo;
 static struct sys_off_handler *sys_off;
 static DEFINE_MUTEX(fp_lock);
 
-static unsigned int led_color = 0x0040ff;
+static unsigned int led_color = 0x0018ff;
 module_param(led_color, uint, 0644);
 MODULE_PARM_DESC(led_color, "Initial LED RGB color (0xRRGGBB)");
 
-static unsigned int led_brightness = 128;
+static unsigned int led_brightness = 160;
 module_param(led_brightness, uint, 0644);
 MODULE_PARM_DESC(led_brightness, "Initial LED brightness (0-255)");
 
