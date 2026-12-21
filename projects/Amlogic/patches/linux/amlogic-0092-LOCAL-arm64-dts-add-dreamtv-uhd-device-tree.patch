@@ -5,19 +5,19 @@ diff -Nur b/arch/arm64/boot/dts/amlogic/Makefile a/arch/arm64/boot/dts/amlogic/M
  dtb-$(CONFIG_ARCH_MESON) += meson-axg-jethome-jethub-j110-rev-2.dtb
  dtb-$(CONFIG_ARCH_MESON) += meson-axg-jethome-jethub-j110-rev-3.dtb
  dtb-$(CONFIG_ARCH_MESON) += meson-axg-s400.dtb
-+dtb-$(CONFIG_ARCH_MESON) += meson-g12a-dreambox-play.dtb
++dtb-$(CONFIG_ARCH_MESON) += meson-g12a-dreamtv-uhd.dtb
  dtb-$(CONFIG_ARCH_MESON) += meson-g12a-fbx8am-brcm.dtb
  dtb-$(CONFIG_ARCH_MESON) += meson-g12a-fbx8am-realtek.dtb
  dtb-$(CONFIG_ARCH_MESON) += meson-g12a-radxa-zero.dtb
-diff -Nur b/arch/arm64/boot/dts/amlogic/meson-g12a-dreambox-play.dts a/arch/arm64/boot/dts/amlogic/meson-g12a-dreambox-play.dts
---- b/arch/arm64/boot/dts/amlogic/meson-g12a-dreambox-play.dts	2025-02-11 20:11:28.848631910 +0100
-+++ a/arch/arm64/boot/dts/amlogic/meson-g12a-dreambox-play.dts	2025-01-24 21:56:31.682274412 +0100
+diff -Nur b/arch/arm64/boot/dts/amlogic/meson-g12a-dreamtv-uhd.dts a/arch/arm64/boot/dts/amlogic/meson-g12a-dreamtv-uhd.dts
+--- b/arch/arm64/boot/dts/amlogic/meson-g12a-dreamtv-uhd.dts	2025-02-11 20:11:28.848631910 +0100
++++ a/arch/arm64/boot/dts/amlogic/meson-g12a-dreamtv-uhd.dts	2025-01-24 21:56:31.682274412 +0100
 @@ -0,0 +1,463 @@
 +// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
-+// Copyright (c) 2025 Emanuel Stroel
++// Copyright (c) 2026 Emanuel Stroel
 +
 +/*
-+ * Dreambox Play UltaHD
++ * DreamTV UltaHD
 + */
 +
 +/dts-v1/;
@@ -30,7 +30,7 @@ diff -Nur b/arch/arm64/boot/dts/amlogic/meson-g12a-dreambox-play.dts a/arch/arm6
 +
 +/ {
 +	compatible = "dream,dreambox-play", "amlogic,g12a";
-+	model = "Dreambox Play UltraHD";
++	model = "DreamTV UltraHD";
 +
 +	aliases {
 +		serial0 = &uart_AO;
