@@ -224,6 +224,12 @@ static int __init dm_fp_init(void)
 		mdelay(20);
 	}
 
+	if (is_dreamtwo) {
+		u8 gate = 0x02;
+		dreambox_fp_send_tlv(0xf2, &gate, 1);
+		mdelay(20);
+	}
+
 	dm_fp_led_cdev.brightness = led_brightness;
 	ret_led = led_classdev_register(NULL, &dm_fp_led_cdev);
 	if (!ret_led)
