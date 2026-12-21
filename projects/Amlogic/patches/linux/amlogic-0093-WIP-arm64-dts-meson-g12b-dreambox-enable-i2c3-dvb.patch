@@ -21,7 +21,7 @@ diff --git a/arch/arm64/boot/dts/amlogic/meson-g12b-dreambox.dtsi b/arch/arm64/b
 +};
 +
 +&pwm_ef {
-+pinctrl-0 = <&pwm_f_h_pins>;
++pinctrl-0 = <&pwm_e_pins>, <&pwm_f_h_pins>;
 +pinctrl-names = "default";
 +status = "okay";
 +};
