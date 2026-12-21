@@ -413,7 +413,7 @@ unlock_fpga:
 
 static void dreambox_g12b_tsdemux_init(struct device *dev, struct dreambox_fpga_dev *dvb)
 {
-void __iomem *ao, *px, *hiu;
+void __iomem *ao, *hiu;
 u32 fifo_phys[2] = { 0xff602800, 0xff602840 };
 int i;
 
@@ -426,12 +426,6 @@ writel((readl(ao + AO_RTI_PIN_MUX1_OFF) & 0xf000f000) |
        (readl(ao + AO_RTI_PIN_MUX1_OFF) & 0x0000f000) | 0x03330444,
        ao + AO_RTI_PIN_MUX1_OFF);
 iounmap(ao);
-}
-
-px = ioremap(0xff6346c0, 0x40);
-if (px) {
-writel(0x11113333, px + 0x10);
-iounmap(px);
 }
 
 hiu = ioremap(0xff63c000, 0x400);
