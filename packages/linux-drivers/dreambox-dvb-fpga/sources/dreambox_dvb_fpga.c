@@ -286,9 +286,9 @@ static bool dreambox_program_fpga(struct device *dev)
 	u8 id = 0, st = 0;
 	int attempt, i, b, done_before, done_after;
 	const int gpio_pwr  = 512 + 56; /* GPIOA_7 */
-	const int gpio_done = 512 + 71; /* GPIOX_5 (GPIOX_0 = 66) */
-	const int gpio_din  = 512 + 76; /* GPIOX_10 */
-	const int gpio_cclk = 512 + 77; /* GPIOX_11 */
+	const int gpio_done = 512 + 70; /* GPIOX_5 */
+	const int gpio_din  = 512 + 75; /* GPIOX_10 */
+	const int gpio_cclk = 512 + 76; /* GPIOX_11 */
 
 	periphs = ioremap(0xff634400, 0x300);
 	if (!periphs)
