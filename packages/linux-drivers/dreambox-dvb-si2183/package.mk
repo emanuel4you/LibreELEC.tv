@@ -17,7 +17,8 @@ unpack() {
 
 make_target() {
   cp -f $(get_build_dir dreambox-dvb-fpga)/Module.symvers ${PKG_BUILD}/fpga.symvers
-  kernel_make -C $(get_build_dir linux) M=${PKG_BUILD} KBUILD_EXTRA_SYMBOLS=${PKG_BUILD}/fpga.symvers modules
+  cp -f $(get_build_dir lnb-ctrl)/Module.symvers ${PKG_BUILD}/lnb.symvers
+  kernel_make -C $(get_build_dir linux) M=${PKG_BUILD} KBUILD_EXTRA_SYMBOLS="${PKG_BUILD}/fpga.symvers ${PKG_BUILD}/lnb.symvers" modules
 }
 
 makeinstall_target() {

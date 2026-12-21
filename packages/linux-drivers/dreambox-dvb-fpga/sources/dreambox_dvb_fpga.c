@@ -281,8 +281,8 @@ static bool dreambox_program_fpga(struct device *dev)
 		0xaa, 0x8a, 0x60, 0xb7, 0x13, 0x56, 0x49, 0x4c
 	};
 	const struct firmware *fw = NULL;
-	void __iomem *periphs, *pwm_ef;
-	u32 old_mux, out_base;
+	void __iomem *periphs;
+	u32 old_mux;
 	u8 id = 0, st = 0;
 	int attempt, i, b, done_before, done_after;
 	const int gpio_pwr  = 512 + 56; /* GPIOA_7 */
@@ -294,14 +294,6 @@ static bool dreambox_program_fpga(struct device *dev)
 	if (!periphs)
 		return false;
 
-	/* Configure PWM_F (0xffd19000) + GPIOH_5 (0x2ec bits 20..23 = 4) exactly like DreamOS */
-	pwm_ef = ioremap(0xffd19000, 0x20);
-	if (pwm_ef) {
-		writel(0x2d2d2ab7U, pwm_ef + 0x04);
-		writel(0x00808003U, pwm_ef + 0x08);
-		iounmap(pwm_ef);
-	}
-	writel((readl(periphs + 0x2ec) & ~0x00f00000U) | 0x00400000U, periphs + 0x2ec);
 
 	/* Pulse GPIOA_7 HIGH -> LOW -> HIGH, then release to input like DreamOS */
 	if (gpio_request(gpio_pwr, "fpga_pwr") == 0) {
@@ -351,19 +343,19 @@ static bool dreambox_program_fpga(struct device *dev)
 			gpio_free(gpio_done);
 		}
 
-		/* Slave-Serial MSB-first upload on GPIOX_OUT (0x84): BIT(10)=DIN, BIT(11)=CCLK */
-		out_base = readl(periphs + 0x84) & ~(BIT(10) | BIT(11));
+		/* Slave-Serial MSB-first upload via spinlock-safe gpio_set_value (preserves GPIOX_6 WIFI_REG_ON) */
 		for (i = 0; i < fw->size; i++) {
 			u8 byte = fw->data[i];
 			for (b = 7; b >= 0; b--) {
-				u32 lo = out_base | ((byte & (1 << b)) ? BIT(10) : 0);
-				writel(lo, periphs + 0x84);
-				writel(lo | BIT(11), periphs + 0x84);
+				gpio_set_value(gpio_din, !!(byte & (1 << b)));
+				gpio_set_value(gpio_cclk, 0);
+				gpio_set_value(gpio_cclk, 1);
 			}
 			if ((i & 0x3fff) == 0)
 				cond_resched();
 		}
-		writel(out_base | BIT(10) | BIT(11), periphs + 0x84);
+		gpio_set_value(gpio_din, 1);
+		gpio_set_value(gpio_cclk, 1);
 
 		/* Release frontprocessor FPGA config bus & restore GPIOX_10/11 pinmux */
 		{ u8 c = 0x03; dreambox_fp_send_tlv(0xf0, &c, 1); }
