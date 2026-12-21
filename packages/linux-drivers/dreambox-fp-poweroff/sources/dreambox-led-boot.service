@@ -1,0 +1,27 @@
+[Unit]
+Description=Dreambox Status LED Boot Animation
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=kodi.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '\
+  if [ -w /sys/class/leds/dreambox:status/color ]; then \
+    echo "0x0018ff" > /sys/class/leds/dreambox:status/color; \
+    echo 160 > /sys/class/leds/dreambox:status/brightness; \
+    if [ -w /sys/class/leds/dreambox:status/trigger ]; then \
+      echo timer > /sys/class/leds/dreambox:status/trigger 2>/dev/null && { \
+        echo 600 > /sys/class/leds/dreambox:status/delay_on; \
+        echo 600 > /sys/class/leds/dreambox:status/delay_off; \
+      }; \
+    fi; \
+  fi; \
+  sleep 4.5; \
+  [ -w /sys/class/leds/dreambox:status/trigger ] && echo none > /sys/class/leds/dreambox:status/trigger; \
+  [ -w /sys/class/leds/dreambox:status/color ] && echo "0x00bbff" > /sys/class/leds/dreambox:status/color; \
+  [ -w /sys/class/leds/dreambox:status/brightness ] && echo 64 > /sys/class/leds/dreambox:status/brightness'
+
+[Install]
+WantedBy=multi-user.target

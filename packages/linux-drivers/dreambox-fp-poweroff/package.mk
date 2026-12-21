@@ -6,7 +6,7 @@ PKG_URL=""
 PKG_DEPENDS_TARGET="toolchain linux"
 PKG_NEED_UNPACK="$LINUX_DEPENDS"
 PKG_IS_KERNEL_PKG="yes"
-PKG_LONGDESC="Dreambox One/Two Frontpanel Poweroff Driver"
+PKG_LONGDESC="Dreambox One/Two Frontpanel Poweroff & Status LED Driver"
 
 unpack() {
   mkdir -p ${PKG_BUILD}
@@ -23,4 +23,14 @@ makeinstall_target() {
 
   mkdir -p ${INSTALL}/usr/lib/modules-load.d
   echo "dreambox_fp_poweroff" > ${INSTALL}/usr/lib/modules-load.d/dreambox-fp-poweroff.conf
+
+  mkdir -p ${INSTALL}/usr/lib/systemd/system
+  cp ${PKG_BUILD}/dreambox-led-boot.service ${INSTALL}/usr/lib/systemd/system/
+  cp ${PKG_BUILD}/dreambox-led-shutdown.service ${INSTALL}/usr/lib/systemd/system/
+
+  mkdir -p ${INSTALL}/usr/lib/systemd/system-preset
+  printf "enable dreambox-led-boot.service\nenable dreambox-led-shutdown.service\n" > ${INSTALL}/usr/lib/systemd/system-preset/89-dreambox-led.preset
+
+  enable_service dreambox-led-boot.service
+  enable_service dreambox-led-shutdown.service
 }
