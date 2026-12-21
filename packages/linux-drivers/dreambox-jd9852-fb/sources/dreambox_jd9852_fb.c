@@ -156,7 +156,7 @@ static ssize_t progress_proc_write(struct file *file, const char __user *buf,
 
     for (y = 54; y < 63; y++) {
         for (x = 9; x < 9 + bar_w; x++)
-            px[y * LCD_W + x] = 0xcf00;
+            px[y * LCD_W + x] = 0xe5e0;
     }
 
     return count;
