@@ -37,13 +37,17 @@ static unsigned int lcd_brightness = 255;
 module_param(lcd_brightness, uint, 0644);
 MODULE_PARM_DESC(lcd_brightness, "Initial LCD backlight brightness on Dreambox Two (0-255)");
 
-static void dm_fp_send_tlv(u8 cmd, const u8 *data, u8 len)
+void dreambox_fp_send_tlv(u8 cmd, const u8 *data, u8 len)
 {
 	u8 buf[32];
 	u8 sum1 = 0, sum2 = 0;
-	int total, i;
+	int total, i, timeout;
 
 	mutex_lock(&fp_lock);
+
+	/* Drain any stale bytes from RX FIFO before sending */
+	while (!(readl(uart_base + UART_STATUS) & BIT(20)))
+		(void)readl(uart_base + 0x04);
 
 	buf[0] = 0x7f;
 	buf[1] = cmd;
@@ -63,15 +67,31 @@ static void dm_fp_send_tlv(u8 cmd, const u8 *data, u8 len)
 		buf[total++] = 0x5a;
 
 	for (i = 0; i < total; i++) {
-		int timeout = 10000;
-
+		timeout = 10000;
 		while ((readl(uart_base + UART_STATUS) & UART_STAT_TX_FULL) && --timeout)
 			cpu_relax();
 		writel(buf[i], uart_base + UART_WFIFO);
 	}
 
+	/* Wait until TX FIFO is completely shifted out onto the wire */
+	timeout = 50000;
+	while (!(readl(uart_base + UART_STATUS) & BIT(22)) && --timeout)
+		cpu_relax();
+
+	/* Wait up to 30ms for STM32 ACK frame in RX FIFO and drain it */
+	for (i = 0; i < 30; i++) {
+		usleep_range(1000, 1200);
+		if (!(readl(uart_base + UART_STATUS) & BIT(20))) {
+			usleep_range(1000, 1200);
+			while (!(readl(uart_base + UART_STATUS) & BIT(20)))
+				(void)readl(uart_base + 0x04);
+			break;
+		}
+	}
+
 	mutex_unlock(&fp_lock);
 }
+EXPORT_SYMBOL_GPL(dreambox_fp_send_tlv);
 
 static void dm_fp_apply_led(u32 rgb, u8 brightness)
 {
@@ -81,7 +101,7 @@ static void dm_fp_apply_led(u32 rgb, u8 brightness)
 	payload[1] = (((rgb >> 8) & 0xff) * brightness) / 255;
 	payload[2] = ((rgb & 0xff) * brightness) / 255;
 
-	dm_fp_send_tlv(0x87, payload, 3);
+	dreambox_fp_send_tlv(0x87, payload, 3);
 }
 
 static void dm_fp_led_set(struct led_classdev *cdev, enum led_brightness value)
@@ -129,7 +149,7 @@ static void dm_fp_lcd_bl_set(struct led_classdev *cdev, enum led_brightness valu
 	u8 val = value;
 
 	lcd_brightness = val;
-	dm_fp_send_tlv(0x8f, &val, 1);
+	dreambox_fp_send_tlv(0x8f, &val, 1);
 }
 
 static struct led_classdev dm_fp_lcd_cdev = {
@@ -179,17 +199,17 @@ static int dm_fp_power_off_handler(struct sys_off_data *data)
 	dm_fp_apply_led(0xff0000, 32);
 	mdelay(10);
 
-	dm_fp_send_tlv(0x51, NULL, 0);
+	dreambox_fp_send_tlv(0x51, NULL, 0);
 	mdelay(20);
 
 	if (is_dreamtwo) {
-		dm_fp_send_tlv(0x8f, &zero, 1);
+		dreambox_fp_send_tlv(0x8f, &zero, 1);
 		mdelay(10);
-		dm_fp_send_tlv(0x8e, &zero, 1);
+		dreambox_fp_send_tlv(0x8e, &zero, 1);
 		mdelay(10);
 	}
 
-	dm_fp_send_tlv(0x52, NULL, 0);
+	dreambox_fp_send_tlv(0x52, NULL, 0);
 	mdelay(1000);
 
 	return NOTIFY_DONE;
@@ -212,7 +232,7 @@ static int __init dm_fp_init(void)
 	dm_fp_hw_init();
 
 	/* Clear power-on boot counter flags */
-	dm_fp_send_tlv(0x51, NULL, 0);
+	dreambox_fp_send_tlv(0x51, NULL, 0);
 	mdelay(20);
 
 	dm_fp_led_cdev.brightness = led_brightness;
@@ -226,7 +246,7 @@ static int __init dm_fp_init(void)
 		dm_fp_lcd_cdev.brightness = bl;
 		ret_lcd = led_classdev_register(NULL, &dm_fp_lcd_cdev);
 		if (!ret_lcd)
-			dm_fp_send_tlv(0x8f, &bl, 1);
+			dreambox_fp_send_tlv(0x8f, &bl, 1);
 	}
 
 	sys_off = register_sys_off_handler(SYS_OFF_MODE_POWER_OFF,

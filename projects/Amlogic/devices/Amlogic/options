@@ -35,8 +35,9 @@
       dreamone|dreamtwo)
         DISTRO_BOOTLABEL="DREAMBOOT"
         ADDITIONAL_DRIVERS+=" dreambox-fp-poweroff"
-        # ADDITIONAL_DRIVERS+=" lnb-ctrl"
-        # ADDITIONAL_DRIVERS+=" dreambox-dvb-si2183"
+        ADDITIONAL_DRIVERS+=" lnb-ctrl"
+        ADDITIONAL_DRIVERS+=" dreambox-dvb-fpga"
+        ADDITIONAL_DRIVERS+=" dreambox-dvb-si2183"
         ;;
     esac
 
