@@ -282,7 +282,6 @@ static bool dreambox_program_fpga(struct device *dev)
 	};
 	const struct firmware *fw = NULL;
 	void __iomem *periphs;
-	u32 old_mux;
 	u8 id = 0, st = 0;
 	int attempt, i, b, done_before, done_after;
 	const int gpio_pwr  = 512 + 56; /* GPIOA_7 */
@@ -323,8 +322,6 @@ static bool dreambox_program_fpga(struct device *dev)
 	}
 
 	for (attempt = 1; attempt <= 2; attempt++) {
-		old_mux = readl(periphs + 0x2d0) & 0x0000ff00U;
-
 		if (gpio_request(gpio_din, "fpga_din") == 0)
 			gpio_direction_output(gpio_din, 0);
 		if (gpio_request(gpio_cclk, "fpga_cclk") == 0)
@@ -361,7 +358,6 @@ static bool dreambox_program_fpga(struct device *dev)
 		{ u8 c = 0x03; dreambox_fp_send_tlv(0xf0, &c, 1); }
 		gpio_free(gpio_din);
 		gpio_free(gpio_cclk);
-		writel((readl(periphs + 0x2d0) & ~0x0000ff00U) | old_mux, periphs + 0x2d0);
 
 		done_after = -1;
 		if (gpio_request(gpio_done, "fpga_done") == 0) {
