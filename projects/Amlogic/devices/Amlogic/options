@@ -34,6 +34,7 @@
     case "${UBOOT_SYSTEM}" in
       dreamone|dreamtwo)
         DISTRO_BOOTLABEL="DREAMBOOT"
+        ADDITIONAL_PACKAGES+=" dreambox-leds"
         ADDITIONAL_DRIVERS+=" dreambox-fp-poweroff"
         ;;
     esac
