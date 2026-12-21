@@ -193,8 +193,7 @@ static int dm_fp_power_off_handler(struct sys_off_data *data)
 	}
 
 	dreambox_fp_send_tlv(0x52, NULL, 0);
-	while (1)
-		cpu_relax();
+	mdelay(1000);
 
 	return NOTIFY_DONE;
 }
