@@ -146,7 +146,6 @@ static void dm_fp_hw_init(void)
 
 	ao_base = ioremap(0xff800000, 0x100);
 	if (ao_base) {
-		/* Route GPIOAO_2/3 to UART_AO_B TX/RX */
 		val = readl(ao_base + AO_RTI_PIN_MUX_REG1);
 		val = (val & 0xffff00ff) | 0x2200;
 		writel(val, ao_base + AO_RTI_PIN_MUX_REG1);
@@ -155,7 +154,6 @@ static void dm_fp_hw_init(void)
 
 	periphs_base = ioremap(0xff634400, 0x100);
 	if (periphs_base) {
-		/* Reset STM32 frontprocessor via GPIOX_8 (0x80 EN_N, 0x84 OUT) */
 		val = readl(periphs_base + PERIPHS_GPIO_OUT) & ~BIT(8);
 		writel(val, periphs_base + PERIPHS_GPIO_OUT);
 		val = readl(periphs_base + PERIPHS_GPIO_OUT_EN) & ~BIT(8);
@@ -163,7 +161,7 @@ static void dm_fp_hw_init(void)
 		mdelay(10);
 		val = readl(periphs_base + PERIPHS_GPIO_OUT) | BIT(8);
 		writel(val, periphs_base + PERIPHS_GPIO_OUT);
-		mdelay(20);
+		mdelay(10);
 		iounmap(periphs_base);
 	}
 
@@ -217,13 +215,6 @@ static int __init dm_fp_init(void)
 	/* Clear power-on boot counter flags */
 	dreambox_fp_send_tlv(0x51, NULL, 0);
 	mdelay(20);
-
-
-	if (is_dreamtwo) {
-		u8 gate = 0x02;
-		dreambox_fp_send_tlv(0xf2, &gate, 1);
-		mdelay(20);
-	}
 
 	dm_fp_led_cdev.brightness = led_brightness;
 	ret_led = led_classdev_register(NULL, &dm_fp_led_cdev);
