@@ -285,8 +285,20 @@ static bool dreambox_program_fpga(struct device *dev)
 	u8 fp_cmd, id = 0, st = 0;
 	int attempt, i, b;
 
+	periphs = ioremap(0xff634400, 0x300);
+	if (!periphs)
+		return false;
+
+	/* Enable FPGA/NIM power (GPIOA_7) & pulse demod_reset_pin (GPIOA_8) */
+	writel(readl(periphs + 0x80) & ~(BIT(7) | BIT(8)), periphs + 0x80);
+	writel((readl(periphs + 0x84) | BIT(7)) & ~BIT(8), periphs + 0x84);
+	usleep_range(20000, 25000);
+	writel(readl(periphs + 0x84) | BIT(7) | BIT(8), periphs + 0x84);
+	usleep_range(30000, 35000);
+
 	if (dreambox_fpga_readreg(FPGA_REG_ID, &id) == 0 && id == FPGA_MAGIC_ID) {
 		dev_info(dev, "Xilinx FPGA already programmed (id=0x%02x)\n", id);
+		iounmap(periphs);
 		goto unlock_fpga;
 	}
 
@@ -294,22 +306,16 @@ static bool dreambox_program_fpga(struct device *dev)
 		dev_err(dev, "dreamtwo_fpga.bin not found\n");
 		if (fw)
 			release_firmware(fw);
-		return false;
-	}
-
-	periphs = ioremap(0xff634400, 0x300);
-	if (!periphs) {
-		release_firmware(fw);
+		iounmap(periphs);
 		return false;
 	}
 
 	for (attempt = 1; attempt <= 3; attempt++) {
-		/* Save only GPIOX_10/11 mux bits (0xff00); preserve GPIOX_12..15 (Bluetooth UART) */
-		old_mux = readl(periphs + PERIPHS_PIN_MUX_4_OFF) & 0xff00;
-		writel(readl(periphs + PERIPHS_PIN_MUX_4_OFF) & ~0xff00,
-		       periphs + PERIPHS_PIN_MUX_4_OFF);
+		/* Switch GPIOX_10 (bits 12..15) and GPIOX_11 (bits 16..19) in PERIPHS_PIN_MUX_4 to GPIO */
+		old_mux = readl(periphs + 0x2d0) & 0x000ff000U;
+		writel(readl(periphs + 0x2d0) & ~0x000ff000U, periphs + 0x2d0);
 
-		/* Configure GPIOX_10 (DIN) and GPIOX_11 (CCLK) as outputs driven LOW (offset 0x58/0x5c) */
+		/* Drive GPIOX_10 (DIN) and GPIOX_11 (CCLK) as outputs LOW */
 		en_n = readl(periphs + 0x58);
 		en_n &= ~(BIT(10) | BIT(11));
 		writel(en_n, periphs + 0x58);
@@ -321,44 +327,45 @@ static bool dreambox_program_fpga(struct device *dev)
 		/* Frontprocessor FPGA config sequence (meson64.ko dm_prog_fgpa @ 0xf178) */
 		fp_cmd = 0x02;
 		dreambox_fp_send_tlv(0xf0, &fp_cmd, 1);
-		usleep_range(5000, 6000);
 		fp_cmd = 0x03;
 		dreambox_fp_send_tlv(0xf0, &fp_cmd, 1);
-		usleep_range(5000, 6000);
 		fp_cmd = 0x01;
 		dreambox_fp_send_tlv(0xf0, &fp_cmd, 1);
 		usleep_range(10000, 12000);
 
-		/* Slave-Serial MSB-first bitstream upload on GPIOX_10 (DIN) + GPIOX_11 (CCLK) */
+		/* Slave-Serial MSB-first bitstream upload: BIT(10)=DIN, BIT(11)=CCLK */
 		out_base = readl(periphs + 0x5c) & ~(BIT(10) | BIT(11));
 		for (i = 0; i < fw->size; i++) {
 			u8 byte = fw->data[i];
 			for (b = 7; b >= 0; b--) {
 				u32 lo = out_base | ((byte & (1 << b)) ? BIT(10) : 0);
 				writel(lo, periphs + 0x5c);
+				ndelay(80);
 				writel(lo | BIT(11), periphs + 0x5c);
+				ndelay(80);
 			}
 			if ((i & 0x3fff) == 0)
 				cond_resched();
 		}
 		writel(out_base, periphs + 0x5c);
 
-		/* Release frontprocessor FPGA config bus and restore GPIOX_10/11 mux */
+		/* Release frontprocessor FPGA config bus, return GPIOX_10/11 to input and restore TSIN_B mux */
 		fp_cmd = 0x03;
 		dreambox_fp_send_tlv(0xf0, &fp_cmd, 1);
-		usleep_range(5000, 6000);
-		writel((readl(periphs + PERIPHS_PIN_MUX_4_OFF) & ~0xff00) | old_mux,
-		       periphs + PERIPHS_PIN_MUX_4_OFF);
+		writel(readl(periphs + 0x58) | BIT(10) | BIT(11), periphs + 0x58);
+		writel((readl(periphs + 0x2d0) & ~0x000ff000U) | old_mux, periphs + 0x2d0);
 
-		/* Poll FPGA I2C 0x21 reg 0xff for magic ID 0x47 ('G') */
-		for (i = 0; i < 5; i++) {
-			usleep_range(10000, 12000);
-			if (dreambox_fpga_readreg(FPGA_REG_ID, &id) == 0 && id == FPGA_MAGIC_ID)
-				break;
+		{
+			int r_i2c = -EIO;
+			for (i = 0; i < 5; i++) {
+				usleep_range(10000, 12000);
+				r_i2c = dreambox_fpga_readreg(FPGA_REG_ID, &id);
+				if (r_i2c == 0 && id == FPGA_MAGIC_ID)
+					break;
+			}
+			dev_info(dev, "Xilinx FPGA attempt %d: size=%zu i2c_ret=%d id=0x%02x\n",
+				 attempt, fw->size, r_i2c, id);
 		}
-
-		dev_info(dev, "Xilinx FPGA attempt %d: size=%zu id=0x%02x\n",
-			 attempt, fw->size, id);
 		if (id == FPGA_MAGIC_ID)
 			break;
 	}
