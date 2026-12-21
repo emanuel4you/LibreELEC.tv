@@ -16,4 +16,8 @@ post_unpack() {
   # rename dirs for alta/solitude
   mv ${PKG_BUILD}/aml-a311d-cc ${PKG_BUILD}/alta
   mv ${PKG_BUILD}/aml-s905d3-cc ${PKG_BUILD}/solitude
+  # copy local DreamTV UHD FIP files until upstreamed
+  if [ -d ${PKG_DIR}/files/dreamtv-uhd ]; then
+    cp -r ${PKG_DIR}/files/dreamtv-uhd ${PKG_BUILD}/dreamtv-uhd
+  fi
 }
